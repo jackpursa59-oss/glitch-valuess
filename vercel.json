@@ -1,0 +1,11 @@
+{
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/((?!data/|assets/|audio/|static/|icon\\.png|logo\\.png|pfp\\.png|favicon\\.ico|manifest\\.json|static-api-fallback\\.js).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

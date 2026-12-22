@@ -1943,7 +1943,7 @@ function buildFreshSitePackageZip(outPath: string) {
 import os, sys, zipfile
 out = sys.argv[1]
 roots = [
-  'package.json','package-lock.json','tsconfig.json','vite.config.ts',
+  'package.json','package-lock.json','tsconfig.json','vite.config.ts','vercel.json',
   'index.html','server.ts','metadata.json','favicon.ico','.env.example',
   '.replit','README-HOSTING.md','start-offline.bat','start-offline.sh',
   'src','data','public'
