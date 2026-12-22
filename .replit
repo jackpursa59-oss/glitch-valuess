@@ -1,0 +1,17 @@
+run = "npm install && npm run build && NODE_ENV=production npm start"
+entrypoint = "server.ts"
+modules = ["nodejs-22"]
+
+[nix]
+channel = "stable-24_11"
+
+[env]
+PORT = "3000"
+
+[deployment]
+run = ["sh", "-c", "NODE_ENV=production npm start"]
+build = ["sh", "-c", "npm install && npm run build"]
+
+[[ports]]
+localPort = 3000
+externalPort = 80

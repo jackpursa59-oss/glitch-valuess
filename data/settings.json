@@ -1,0 +1,31 @@
+{
+  "discord_server_name": "",
+  "discord_url": "",
+  "discord_description": "",
+  "discord_pfp": "",
+  "discord_banner": "",
+  "discord_members": "",
+  "youtube_channel_name": "CamxPlays",
+  "youtube_channel_url": "https://www.youtube.com/@Camxplays",
+  "youtube_credits": "AMGV Promoter ",
+  "youtube_pfp": "/uploads/channels4_profile_jpg_1797675960808.jpg",
+  "youtube_banner": "",
+  "pinned_credits": [
+    "discord",
+    "youtube"
+  ],
+  "staff_hiring_active": true,
+  "announcement": "Update in Progress - BUGS MAY APPLY - ",
+  "announcement_enabled": true,
+  "announcement_repeats": 8,
+  "announcement_speed": 45,
+  "announcement_style": "glitch",
+  "announcement_color": "cyan",
+  "site_title": "GLITCH VALUES",
+  "site_subtitle": "(AMGV)",
+  "default_theme": "Rainbow Mega Neon",
+  "default_effect": "typhoon",
+  "music_autoplay": true,
+  "chat_locked": false,
+  "custom_css": ""
+}

@@ -1,0 +1,142 @@
+[
+  {
+    "id": "upd_1797957265488_nikm",
+    "version": "Live Sync",
+    "category": "Value Sync",
+    "title": "AMVGG & Elvebredd Sync: 97 Value Updates, 0 New Items",
+    "summary": "Checked 1790 items against live AMVGG & Elvebredd feeds.",
+    "changes": [
+      "Cow: AMVGG 0.255 → 0.255 · Elve 43 → 44",
+      "Hot Doggo: AMVGG 0.28 → 0.28 · Elve 47 → 48",
+      "Border Collie: AMVGG 0.105 → 0.105 · Elve 13.5 → 15.5",
+      "Alpaca: AMVGG 0.29 → 0.29 · Elve 49 → 50",
+      "Parrot: AMVGG 1.16 → 1.16 · Elve 202 → 203",
+      "Goose: AMVGG 0.32 → 0.32 · Elve 54 → 54.5",
+      "Hedgehog: AMVGG 0.515 → 0.515 · Elve 88.5 → 89",
+      "Chocolate Chip Bat Dragon: AMVGG 0.255 → 0.26 · Elve 44 → 46"
+    ],
+    "author": "Auto-Sync",
+    "created_date": "2026-12-22T16:34:25.488Z"
+  },
+  {
+    "id": "upd_1797876121611_nq5d",
+    "version": "Live Sync",
+    "category": "Value Sync",
+    "title": "AMVGG & Elvebredd Sync: 38 Value Updates, 0 New Items",
+    "summary": "Checked 1790 items against live AMVGG & Elvebredd feeds.",
+    "changes": [
+      "Arctic Fox: AMVGG 0.0725 → 0.0725 · Elve 10.5 → 11",
+      "Chocolate Chip Bat Dragon: AMVGG 0.25 → 0.255 · Elve 42.5 → 44",
+      "Werewolf: AMVGG 0.08 → 0.08 · Elve 13.5 → 13",
+      "Balloon Unicorn: AMVGG 1 → 1.025 · Elve 175 → 176",
+      "Royal Mistletroll: AMVGG 0.0605 → 0.0585 · Elve 10 → 9.5",
+      "Grim Dragon: AMVGG 0.09 → 0.09 · Elve 15.5 → 15",
+      "Jellyfish: AMVGG 0.0825 → 0.0825 · Elve 12 → 12.5",
+      "Diamond King Penguin: AMVGG 0.0215 → 0.0225 · Elve 2 → 2"
+    ],
+    "author": "Auto-Sync",
+    "created_date": "2026-12-21T18:02:01.611Z"
+  },
+  {
+    "id": "upd_1797774946680_c0wv",
+    "version": "Live Sync",
+    "category": "Value Sync",
+    "title": "AMVGG & Elvebredd Sync: 10 Value Updates, 0 New Items",
+    "summary": "Checked 1790 items against live AMVGG & Elvebredd feeds.",
+    "changes": [
+      "Black Dog: AMVGG 0.0045 → 0.0045 · Elve N/A → 0.13",
+      "Velvet Fuchsia Mega Neon Paint: AMVGG 0.0045 → 0.0045 · Elve N/A → 0.7",
+      "Ride-A-Pet Potion: AMVGG 0.007 → 0.007 · Elve N/A → 1.15",
+      "Fly-A-Pet Potion: AMVGG 0.013 → 0.013 · Elve N/A → 2.2",
+      "2x Bucks Potion: AMVGG 0.0015 → 0.0015 · Elve N/A → 0.01",
+      "Cloud Car: AMVGG 0.17 → 0.17 · Elve N/A → 34",
+      "Ruddy Duck Waddler: AMVGG 0.0006 → 0.0006 · Elve N/A → 0.2",
+      "Copter Hat: AMVGG 0.012 → 0.012 · Elve N/A → 1.75"
+    ],
+    "author": "Auto-Sync",
+    "created_date": "2026-12-20T13:55:46.680Z"
+  },
+  {
+    "id": "upd_1797773092344_rrxx",
+    "version": "Live Sync",
+    "category": "Value Sync",
+    "title": "AMVGG & Elvebredd Sync: 1649 Value Updates, 0 New Items",
+    "summary": "Checked 1790 items against live AMVGG & Elvebredd feeds.",
+    "changes": [
+      "Golden Albatross: AMVGG 0.007 → 0.007 · Elve N/A → 0.525",
+      "Cow: AMVGG 0.255 → 0.255 · Elve N/A → 43",
+      "Tio De Nadal: AMVGG 0.0575 → 0.0575 · Elve N/A → 9",
+      "Silly Duck: AMVGG 0.0125 → 0.0125 · Elve N/A → 2",
+      "Field Mouse: AMVGG 0.0375 → 0.0375 · Elve N/A → 5",
+      "Cerberus: AMVGG 0.013 → 0.013 · Elve N/A → 1.5",
+      "Maneki-Neko: AMVGG 0.0075 → 0.0075 · Elve N/A → 0.55",
+      "Hot Doggo: AMVGG 0.28 → 0.28 · Elve N/A → 47"
+    ],
+    "author": "Auto-Sync",
+    "created_date": "2026-12-20T13:24:52.344Z"
+  },
+  {
+    "id": "upd_1797674761238_d7pm",
+    "version": "Live Sync",
+    "category": "Value Sync",
+    "title": "AMVGG & Elvebredd Sync: 1715 Value Updates, 12 New Items",
+    "summary": "Checked 1790 items against live AMVGG & Elvebredd feeds.",
+    "changes": [
+      "Golden Albatross: AMVGG 0.007 → 0.525 · Elve 0.525 → 0.525",
+      "Cow: AMVGG 0.24 → 43 · Elve 42.5 → 43",
+      "Tio De Nadal: AMVGG 0.065 → 9 · Elve 10.5 → 9",
+      "Silly Duck: AMVGG 0.0125 → 2 · Elve 2 → 2",
+      "Field Mouse: AMVGG 0.036 → 5 · Elve 5 → 5",
+      "Cerberus: AMVGG 0.013 → 1.5 · Elve 1.5 → 1.5",
+      "Maneki-Neko: AMVGG 0.0075 → 0.55 · Elve 0.55 → 0.55",
+      "Hot Doggo: AMVGG 0.265 → 47 · Elve 46 → 47"
+    ],
+    "author": "Auto-Sync",
+    "created_date": "2026-12-19T10:06:01.238Z"
+  },
+  {
+    "id": "upd_v2_6_topbar_updates",
+    "version": "v2.6",
+    "category": "Features",
+    "title": "WFL Chat Top Bar, Hourly Value Sync & Updates Log",
+    "summary": "Moved WFL Live Chat into a collapsible site-wide top bar, upgraded AMVGG & Elvebredd syncing to run automatically every 1 hour, added copyright protection, and launched the Updates Log.",
+    "changes": [
+      "Converted WFL Live Chat into an interactive top bar accessible on every page",
+      "Enabled automatic 1-hour (60 min) live catalog value & demand sync",
+      "Added dedicated Updates page & Admin Update Log publisher",
+      "Added Glitch Values (AMGV) copyright protection notice in footer"
+    ],
+    "author": "Ocean",
+    "created_date": "2026-12-12T22:20:00.000Z"
+  },
+  {
+    "id": "upd_v2_5_calc_banner",
+    "version": "v2.5",
+    "category": "Catalog",
+    "title": "9-to-18 Trade Grid, Animated Ticker & AI Full-Sync",
+    "summary": "Upgraded the calculator to a crisp 3x3 Glitch Values grid that unlocks slots #10-#18 automatically, fixed animated announcement repeats, and added full-catalog AI sync.",
+    "changes": [
+      "Built 9-slot Glitch Values grid with automatic + slot placement and 18-slot expansion",
+      "Added infinite scroll & lowercase search across Calculator and Values",
+      "Synced pet demand directly with AMVGG (High / Medium / Low)",
+      "Added configurable repeat count & animation speed for the top announcement banner"
+    ],
+    "author": "Ocean",
+    "created_date": "2026-12-12T21:45:00.000Z"
+  },
+  {
+    "id": "upd_v2_4_typhoon",
+    "version": "v2.4",
+    "category": "Site",
+    "title": "Haetae Typhoon Theme, Auto-Play Music & Unit Scales",
+    "summary": "Introduced Haetae Typhoon atmospheric visual effects, site-wide 6-track music autoplay, Owner Crown badge, and manual Shark/Frost/Baseless/Ride Pot scaling.",
+    "changes": [
+      "Added Haetae Typhoon overlay effects, custom themes, and site-wide lo-fi audio player",
+      "Added manual Elvebredd (Shark / Frost) and AMVGG (Baseless / Frost / Ride Pot) unit selectors",
+      "Added Verified Owner - Ocean badge with golden Owner Crown",
+      "Launched Admin AI Command Center with full catalog & site editing"
+    ],
+    "author": "Ocean",
+    "created_date": "2026-12-12T18:00:00.000Z"
+  }
+]

@@ -1,0 +1,191 @@
+[
+  {
+    "id": "aud_1797877859504_g2l4",
+    "action": "create_theme",
+    "details": "Created custom theme \"Rainbow Mega Neon\"",
+    "actor": "Admin",
+    "created_date": "2026-12-21T18:30:59.504Z"
+  },
+  {
+    "id": "aud_1797877847064_86p0",
+    "action": "delete_theme",
+    "details": "Deleted custom theme \"Mega Neon Rainbow\"",
+    "actor": "Admin",
+    "created_date": "2026-12-21T18:30:47.065Z"
+  },
+  {
+    "id": "aud_1797775175787_yy8p",
+    "action": "ai_code_edit",
+    "details": "AI edited public/assets/index-62U8YsPh.js: Add Discord icon button in top right header with discord.gg/swirls",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:59:35.787Z"
+  },
+  {
+    "id": "aud_1797775158307_8tj3",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: discord_server_name=\"Swirls\", discord_url=\"https://discord.gg/swirls\", pinned_credits=[\"discord\",\"youtube\"]",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:59:18.307Z"
+  },
+  {
+    "id": "aud_1797774680931_n8re",
+    "action": "delete_theme",
+    "details": "Deleted custom theme \"Smoke Test Glow\"",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:51:20.931Z"
+  },
+  {
+    "id": "aud_1797774680927_ksn0",
+    "action": "create_theme",
+    "details": "Created custom theme \"Smoke Test Glow\"",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:51:20.927Z"
+  },
+  {
+    "id": "aud_1797774680922_tmae",
+    "action": "delete_backup",
+    "details": "Deleted backup snapshot bkp_1797774680867_77zn",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:51:20.922Z"
+  },
+  {
+    "id": "aud_1797774680899_o57e",
+    "action": "create_backup",
+    "details": "Created backup snapshot \"Smoke test backup\" (1790 items)",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:51:20.899Z"
+  },
+  {
+    "id": "aud_1797774505647_tuxm",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: discord_server_name=\"swirls\", discord_url=\"https://discord.gg/swirls\"",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:48:25.647Z"
+  },
+  {
+    "id": "aud_1797774319926_3n6m",
+    "action": "ai_undo",
+    "details": "Undid: CSS: Test CSS marker",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:45:19.926Z"
+  },
+  {
+    "id": "aud_1797774319922_smst",
+    "action": "ai_redo",
+    "details": "Redid: CSS: Test CSS marker",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:45:19.922Z"
+  },
+  {
+    "id": "aud_1797774319917_n1f9",
+    "action": "ai_undo",
+    "details": "Undid: CSS: Test CSS marker",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:45:19.917Z"
+  },
+  {
+    "id": "aud_1797774319910_fs3p",
+    "action": "ai_css_edit",
+    "details": "AI appended CSS: Test CSS marker",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:45:19.910Z"
+  },
+  {
+    "id": "aud_1797774248332_tbmv",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: youtube_banner=\"/uploads/image_png_1797774247196.png\"",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:44:08.332Z"
+  },
+  {
+    "id": "aud_1797774247196_xhj9",
+    "action": "upload_screenshot",
+    "details": "Uploaded image image_png_1797774247196.png",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:44:07.196Z"
+  },
+  {
+    "id": "aud_1797774225790_5272",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: youtube_channel_name=\"CamxPlays\", youtube_pfp=\"/uploads/channels4_profile_jpg_1797675960808.jpg\"",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:43:45.790Z"
+  },
+  {
+    "id": "aud_1797773781252_eaqw",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: youtube_banner=\"https://example.com/speed-test.png\"",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:36:21.252Z"
+  },
+  {
+    "id": "aud_1797772813397_e8gy",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: youtube_banner=\"https://example.com/amgv-test-banner.png\"",
+    "actor": "Admin",
+    "created_date": "2026-12-20T13:20:13.397Z"
+  },
+  {
+    "id": "aud_1797676015561_o1bj",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: discord_url = \"https://discord.gg/swirls\"",
+    "actor": "Admin",
+    "created_date": "2026-12-19T10:26:55.561Z"
+  },
+  {
+    "id": "aud_1797675960808_srjj",
+    "action": "upload_screenshot",
+    "details": "Uploaded image channels4_profile_jpg_1797675960808.jpg",
+    "actor": "Admin",
+    "created_date": "2026-12-19T10:26:00.808Z"
+  },
+  {
+    "id": "aud_1797675527073_hwym",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: discord_server_name = \"Test Server\"",
+    "actor": "Admin",
+    "created_date": "2026-12-19T10:18:47.073Z"
+  },
+  {
+    "id": "aud_1797675527057_6a08",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: pinned_credits = [\"roblox\",\"discord\"]",
+    "actor": "Admin",
+    "created_date": "2026-12-19T10:18:47.057Z"
+  },
+  {
+    "id": "aud_1797675505696_ss77",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: ",
+    "actor": "Admin",
+    "created_date": "2026-12-19T10:18:25.696Z"
+  },
+  {
+    "id": "aud_1797114249786_2g2h",
+    "action": "delete_update",
+    "details": "Removed update log: \"Smoke Test Log\"",
+    "actor": "Admin",
+    "created_date": "2026-12-12T22:24:09.786Z"
+  },
+  {
+    "id": "aud_1797114249783_916l",
+    "action": "publish_update",
+    "details": "Published update log: \"Smoke Test Log\"",
+    "actor": "Admin",
+    "created_date": "2026-12-12T22:24:09.783Z"
+  },
+  {
+    "id": "aud_1797114101998_8zzq",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: announcement = \"NEW UPDATE - TYPHOON EFFECTS , NEW VALUE UPDATES + MORE\"",
+    "actor": "Admin",
+    "created_date": "2026-12-12T22:21:41.998Z"
+  },
+  {
+    "id": "aud_1797113281142_1dhf",
+    "action": "ai_edit_site",
+    "details": "AI updated site settings: default_effect = \"typhoon\"",
+    "actor": "Admin",
+    "created_date": "2026-12-12T22:08:01.142Z"
+  }
+]
