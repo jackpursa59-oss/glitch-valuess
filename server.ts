@@ -1974,7 +1974,7 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
 }
 
 app.get('/api/admin/download-package', (_req, res) => {
-  const zipPath = path.resolve('public/glitch-values-full-package.zip');
+  const zipPath = path.join(os.tmpdir(), 'glitch-values-full-package.zip');
   try {
     buildFreshSitePackageZip(zipPath);
   } catch (err: any) {
