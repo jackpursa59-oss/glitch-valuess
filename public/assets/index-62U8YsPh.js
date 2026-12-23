@@ -180,7 +180,7 @@ var Eg=[
   {label:'Credits',path:'/credits',icon:ii},
   {label:'Settings',path:'/settings',icon:zi},
   {label:'Sign In',path:'/admin',icon:Si}
-],Dg=(e,t)=>t.pathname===e.path;
+],Dg=(e,t)=>t.pathname===e.path||(e.path==='/admin'&&t.pathname==='/login');
 function useGlobalSiteSettings(){
   let{data:s}=rc({queryKey:['app-settings'],queryFn:async()=>{try{return await(await fetch('/api/settings')).json();}catch{return{};}},staleTime:15000});
   (0,_.useEffect)(()=>{
@@ -192,6 +192,27 @@ function useGlobalSiteSettings(){
       el.textContent=s.custom_css;
     }else if(el){el.textContent='';}
   },[s?.custom_css]);
+  (0,_.useEffect)(()=>{
+    document.documentElement.classList.remove('theme-rainbow');
+    if(!s||!s.default_theme)return;
+    let target=String(s.default_theme||'Haetae Typhoon');
+    if(/rainbow/i.test(target))target='Haetae Typhoon';
+    let applied=localStorage.getItem('amgv_theme');
+    let lastDefault=localStorage.getItem('amgv_last_server_default_theme');
+    let serverChanged=lastDefault!==target;
+    if(!applied||/rainbow/i.test(applied)||serverChanged){
+      fetch('/api/themes').then(r=>r.ok?r.json():null).then(d=>{
+        let extra=(d&&Array.isArray(d.items))?d.items:[];
+        let th=amgvApplyTheme(target,extra,true);
+        try{localStorage.setItem('amgv_last_server_default_theme',th.name);}catch{}
+      }).catch(()=>{
+        let th=amgvApplyTheme(target,[],true);
+        try{localStorage.setItem('amgv_last_server_default_theme',th.name);}catch{}
+      });
+    }else{
+      amgvApplyTheme(applied,[],false);
+    }
+  },[s?.default_theme]);
   return s||{};
 }
 function Og(){
@@ -251,7 +272,7 @@ function kg(){
       (0,L.jsxs)('div',{className:'grid gap-8 md:grid-cols-4 items-start',children:[
         (0,L.jsxs)('div',{className:'md:col-span-2',children:[
           (0,L.jsxs)('div',{className:'flex items-center gap-3',children:[
-            (0,L.jsx)(jt,{to:'/admin',title:'Staff Admin Panel',className:'inline-flex rounded-xl p-1 ring-1 ring-primary/30 hover:ring-2 hover:ring-primary transition-all hover:scale-105',children:(0,L.jsx)(Tg,{size:44})}),
+            (0,L.jsx)('div',{className:'inline-flex rounded-xl p-1 ring-1 ring-primary/30 select-none',children:(0,L.jsx)(Tg,{size:44})}),
             (0,L.jsxs)('div',{className:'flex flex-col leading-none',children:[
               (0,L.jsxs)('span',{className:'text-base font-black tracking-tight',children:['GLITCH ',(0,L.jsx)('span',{className:'text-primary',children:'VALUES'})]}),
               (0,L.jsx)('span',{className:'text-[10px] font-extrabold tracking-widest text-muted-foreground mt-1',children:'(AMGV)'})
@@ -1282,7 +1303,7 @@ function wq(){
     window.fetch=function(input,init){
       let url=typeof input==='string'?input:(input&&input.url?input.url:'');
       let tok=amgvGetAdminToken();
-      if(tok&&url.startsWith('/api/admin/')){
+      if(tok&&(url.startsWith('/api/admin/')||url.startsWith('/api/settings')||url.startsWith('/api/moderation/')||(url.startsWith('/api/apps/')&&((init&&init.method||'').toUpperCase()==='DELETE')))){
         let headers=new Headers((init&&init.headers)||(input&&input.headers)||undefined);
         if(!headers.has('X-Admin-Session'))headers.set('X-Admin-Session',tok);
         return origFetch(input,{...(init||{}),headers});
@@ -1312,113 +1333,132 @@ function wq(){
   let[themes,setThemes]=(0,_.useState)([]);
   let[loading,setLoading]=(0,_.useState)(true);
   let[busy,setBusy]=(0,_.useState)(false);
-  let[draft,setDraft]=(0,_.useState)({name:"",hue:"195",bgDark:"222 45% 8%",rainbow:false});
+  let[previewing,setPreviewing]=(0,_.useState)('');
+  let[draft,setDraft]=(0,_.useState)({name:'',hue:'195',bgDark:'222 45% 8%'});
   let loadThemes=async()=>{
     setLoading(true);
-    try{let r=await fetch("/api/admin/themes");if(r.ok){let d=await r.json();setThemes(Array.isArray(d.items)?d.items:[]);}}catch{}
+    try{let r=await fetch('/api/admin/themes');if(r.ok){let d=await r.json();setThemes(Array.isArray(d.items)?d.items:[]);}}catch{}
     setLoading(false);
   };
   (0,_.useEffect)(()=>{loadThemes();},[]);
-  let builtins=[
-    {name:"Haetae Typhoon",accent:"linear-gradient(135deg,#06b6d4,#2563eb,#0ea5e9)",desc:"Signature stormy cyan & deep sapphire"},
-    {name:"Rainbow Prism",accent:"linear-gradient(90deg,#ff4d4d,#facc15,#4ade80,#38bdf8,#a855f7)",desc:"Animated prism glow across UI"},
-    {name:"Midnight Obsidian",accent:"linear-gradient(135deg,#1e293b,#0f172a,#38bdf8)",desc:"Stealthy high-contrast dark mode"},
-    {name:"Cyber Neon",accent:"linear-gradient(135deg,#f43f5e,#a855f7,#06b6d4)",desc:"Electric magenta, violet & cyan"},
-    {name:"Sunset Pulse",accent:"linear-gradient(135deg,#fb923c,#f43f5e,#7c3aed)",desc:"Warm neon coral & dusk violet"}
-  ];
-  let setDefault=async name=>{
+  let builtins=(window.__amgvBuiltinThemes||[]).filter(t=>!/rainbow/i.test(t.name));
+  let cur=/rainbow/i.test(siteForm?.default_theme||'')?'Haetae Typhoon':(siteForm?.default_theme||'Haetae Typhoon');
+  let swatchFor=th=>{
+    let c=th.colors||amgvHslColors(th.hue,th.bgDark);
+    return 'linear-gradient(135deg,hsl('+(c.background||'222 45% 8%')+'),hsl('+(c.primary||'195 96% 56%')+'),hsl('+(c.accent||'210 90% 60%')+'))';
+  };
+  let previewTheme=th=>{
+    let applied=amgvApplyTheme(th.name,themes,false);
+    setPreviewing(applied.name);
+    notify('Previewing "'+applied.name+'"');
+  };
+  let setDefault=async th=>{
     setBusy(true);
-    try{await saveSiteSettings({default_theme:name});notify("Default theme set to "+name);}catch{}
+    try{
+      amgvApplyTheme(th.name,themes,true);
+      try{localStorage.setItem('amgv_last_server_default_theme',th.name);}catch{}
+      setPreviewing('');
+      await saveSiteSettings({default_theme:th.name});
+      notify('Default theme set to '+th.name+' & applied live!');
+    }catch(err){notify(err?.message||'Could not set theme.');}
     setBusy(false);
   };
   let createTheme=async ev=>{
     ev.preventDefault();
-    if(!draft.name.trim())return notify("Enter a theme name first.");
+    if(!draft.name.trim())return notify('Enter a theme name first.');
     setBusy(true);
     try{
-      let r=await fetch("/api/admin/themes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(draft)});
+      let r=await fetch('/api/admin/themes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:draft.name.trim(),hue:draft.hue,bgDark:draft.bgDark,rainbow:false})});
       let d=await r.json().catch(()=>({}));
-      if(!r.ok)throw new Error(d.error||"Failed to create theme");
+      if(!r.ok)throw new Error(d.error||'Failed to create theme');
       setThemes(d.items||[]);
-      setDraft({name:"",hue:"195",bgDark:"222 45% 8%",rainbow:false});
+      setDraft({name:'',hue:'195',bgDark:'222 45% 8%'});
       notify('Created theme "'+d.theme.name+'"!');
-    }catch(err){notify(err.message||"Could not create theme");}
+    }catch(err){notify(err?.message||'Could not create theme.');}
     setBusy(false);
   };
   let delTheme=async th=>{
     setBusy(true);
     try{
-      let r=await fetch("/api/admin/themes/"+encodeURIComponent(th.id||th.name),{method:"DELETE"});
+      let r=await fetch('/api/admin/themes/'+encodeURIComponent(th.id||th.name),{method:'DELETE'});
       let d=await r.json().catch(()=>({}));
-      if(!r.ok)throw new Error(d.error||"Delete failed");
+      if(!r.ok)throw new Error(d.error||'Delete failed');
       setThemes(d.items||[]);
+      if(cur===th.name){
+        amgvApplyTheme('Haetae Typhoon',d.items||[],true);
+        await saveSiteSettings({default_theme:'Haetae Typhoon'});
+      }
       notify('Deleted theme "'+th.name+'"');
-    }catch(err){notify(err.message||"Delete failed");}
+    }catch(err){notify(err?.message||'Delete failed.');}
     setBusy(false);
   };
-  let cur=siteForm?.default_theme||"Haetae Typhoon";
-  let previewBg=draft.rainbow?"linear-gradient(90deg,#ff4d4d,#facc15,#4ade80,#38bdf8,#a855f7)":"hsl("+draft.hue+" 90% 56%)";
-  return(0,L.jsxs)("div",{className:"mt-4 space-y-5",children:[
-    (0,L.jsxs)("div",{className:"rounded-3xl border border-border bg-card p-6 space-y-4 shadow-md",children:[
-      (0,L.jsxs)("div",{className:"flex flex-wrap items-center justify-between gap-2",children:[
-        (0,L.jsxs)("div",{children:[
-          (0,L.jsx)("h2",{className:"text-lg font-black text-foreground",children:"Theme Manager & Presets"}),
-          (0,L.jsx)("p",{className:"text-xs text-muted-foreground",children:"Pick the site-wide default theme or build custom color themes."})
-        ]}),
-        (0,L.jsx)("span",{className:"rounded-full border border-primary/40 bg-primary/15 px-3 py-1 text-[11px] font-bold text-primary",children:"Default: "+cur})
+  let previewGrad='linear-gradient(135deg,hsl('+draft.bgDark+'),hsl('+draft.hue+' 90% 56%),hsl('+((Number(draft.hue)+24)%360)+' 85% 58%))';
+  return(0,L.jsxs)('div',{className:'mt-4 space-y-5',children:[
+    (0,L.jsxs)('div',{className:'flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs',children:[
+      (0,L.jsxs)('div',{children:[
+        (0,L.jsx)('p',{className:'font-black text-foreground',children:'Active Default Theme: '+cur}),
+        (0,L.jsx)('p',{className:'text-[11px] text-muted-foreground',children:previewing?('Currently previewing: '+previewing+' (click Set Default to save globally)'):'Click Preview to try or Set Default to apply live for all visitors.'})
       ]}),
-      (0,L.jsx)("div",{className:"grid gap-3 sm:grid-cols-2 lg:grid-cols-3",children:builtins.map(b=>(0,L.jsxs)("button",{
-        type:"button",disabled:busy,onClick:()=>setDefault(b.name),
-        className:"flex items-center gap-3 rounded-2xl border p-3.5 text-left transition-colors "+(cur===b.name?"border-primary bg-primary/15":"border-border bg-secondary/30 hover:border-primary/40"),
-        children:[
-          (0,L.jsx)("span",{className:"amgv-swatch",style:{background:b.accent}}),
-          (0,L.jsxs)("div",{className:"min-w-0",children:[
-            (0,L.jsx)("p",{className:"text-xs font-black text-foreground truncate",children:b.name+(cur===b.name?" ✓":"")}),
-            (0,L.jsx)("p",{className:"text-[10px] text-muted-foreground truncate",children:b.desc})
-          ]})
-        ]
-      },b.name))})
+      previewing&&(0,L.jsx)('button',{type:'button',onClick:()=>{amgvApplyTheme(cur,themes,false);setPreviewing('');notify('Reverted preview to '+cur);},className:'rounded-lg border border-border bg-secondary px-3 py-1.5 font-bold hover:border-primary/50',children:'Revert Preview'})
     ]}),
-    (0,L.jsxs)("form",{onSubmit:createTheme,className:"rounded-3xl border border-border bg-card p-6 space-y-4 shadow-md",children:[
-      (0,L.jsx)("h3",{className:"text-sm font-black text-foreground",children:"Create Custom Theme"}),
-      (0,L.jsxs)("div",{className:"grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end",children:[
-        (0,L.jsxs)("label",{className:"block space-y-1",children:[
-          (0,L.jsx)("span",{className:"text-[10px] font-bold uppercase tracking-wider text-muted-foreground",children:"Theme Name"}),
-          (0,L.jsx)("input",{type:"text",value:draft.name,onChange:ev=>setDraft(p=>({...p,name:ev.target.value})),placeholder:"e.g. Emerald Pulse",className:"w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"})
+    (0,L.jsxs)('div',{className:'rounded-3xl border border-border bg-card p-5 space-y-3 shadow-md',children:[
+      (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'Built-In Themes ('+builtins.length+')'}),
+      (0,L.jsx)('div',{className:'grid gap-3 sm:grid-cols-2 lg:grid-cols-3',children:builtins.map(th=>{
+        let active=cur===th.name;
+        return(0,L.jsxs)('div',{className:'rounded-2xl border p-3.5 flex flex-col gap-3 transition-colors '+(active?'border-primary bg-primary/10':'border-border bg-secondary/40'),children:[
+          (0,L.jsxs)('div',{className:'flex items-center gap-3',children:[
+            (0,L.jsx)('div',{className:'h-10 w-10 rounded-xl shrink-0 border border-white/15 shadow-inner',style:{background:swatchFor(th)}}),
+            (0,L.jsxs)('div',{className:'min-w-0',children:[
+              (0,L.jsx)('p',{className:'text-xs font-black truncate',children:th.name}),
+              (0,L.jsx)('p',{className:'text-[10px] text-muted-foreground line-clamp-2',children:th.description})
+            ]})
+          ]}),
+          (0,L.jsxs)('div',{className:'flex items-center gap-1.5',children:[
+            (0,L.jsx)('button',{type:'button',disabled:busy,onClick:()=>previewTheme(th),className:'flex-1 rounded-lg border border-border bg-secondary px-2.5 py-1.5 text-[11px] font-bold hover:border-primary/50',children:'Preview'}),
+            (0,L.jsx)('button',{type:'button',disabled:busy||active,onClick:()=>setDefault(th),className:'flex-1 rounded-lg px-2.5 py-1.5 text-[11px] font-black '+(active?'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40':'bg-primary text-primary-foreground hover:opacity-90'),children:active?'Active':'Set Default'})
+          ]})
+        ]},th.name);
+      })})
+    ]}),
+    (0,L.jsxs)('form',{onSubmit:createTheme,className:'rounded-3xl border border-border bg-card p-5 space-y-4 shadow-md',children:[
+      (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'Create Custom Theme'}),
+      (0,L.jsxs)('div',{className:'grid gap-3 sm:grid-cols-3',children:[
+        (0,L.jsx)('input',{value:draft.name,onChange:ev=>setDraft(p=>({...p,name:ev.target.value})),placeholder:'Theme name (e.g. Frost Blue)',className:'rounded-xl border border-border bg-secondary px-3 py-2 text-xs'}),
+        (0,L.jsxs)('label',{className:'flex flex-col gap-1 text-[11px] font-bold text-muted-foreground',children:[
+          'Accent Hue: '+draft.hue+'°',
+          (0,L.jsx)('input',{type:'range',min:0,max:360,value:draft.hue,onChange:ev=>setDraft(p=>({...p,hue:ev.target.value})),className:'accent-primary'})
         ]}),
-        (0,L.jsxs)("label",{className:"block space-y-1",children:[
-          (0,L.jsx)("span",{className:"text-[10px] font-bold uppercase tracking-wider text-muted-foreground",children:"Hue ("+draft.hue+"°)"}),
-          (0,L.jsx)("input",{type:"range",min:0,max:360,value:draft.hue,onChange:ev=>setDraft(p=>({...p,hue:ev.target.value})),className:"w-full accent-primary"})
-        ]}),
-        (0,L.jsxs)("label",{className:"flex items-center gap-2 rounded-xl border border-border bg-secondary/40 px-3 py-2 text-xs font-bold cursor-pointer",children:[
-          (0,L.jsx)("input",{type:"checkbox",checked:draft.rainbow,onChange:ev=>setDraft(p=>({...p,rainbow:ev.target.checked}))}),
-          "Rainbow Gradient"
-        ]}),
-        (0,L.jsxs)("div",{className:"flex items-center gap-2",children:[
-          (0,L.jsx)("span",{className:"amgv-swatch",style:{background:previewBg}}),
-          (0,L.jsx)("button",{type:"submit",disabled:busy,className:"flex-1 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground hover:opacity-90 disabled:opacity-50",children:"Add Theme"})
+        (0,L.jsxs)('select',{value:draft.bgDark,onChange:ev=>setDraft(p=>({...p,bgDark:ev.target.value})),className:'rounded-xl border border-border bg-secondary px-3 py-2 text-xs',children:[
+          (0,L.jsx)('option',{value:'222 45% 8%',children:'Deep Navy Base'}),
+          (0,L.jsx)('option',{value:'220 20% 5%',children:'Obsidian Black Base'}),
+          (0,L.jsx)('option',{value:'265 40% 7%',children:'Midnight Violet Base'}),
+          (0,L.jsx)('option',{value:'190 35% 7%',children:'Abyssal Teal Base'})
         ]})
+      ]}),
+      (0,L.jsxs)('div',{className:'flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border p-3',style:{background:previewGrad},children:[
+        (0,L.jsx)('span',{className:'rounded-lg bg-black/55 px-3 py-1.5 text-xs font-black text-white backdrop-blur-sm',children:(draft.name.trim()||'Live Preview')+' · Hue '+draft.hue+'°'}),
+        (0,L.jsx)('button',{type:'submit',disabled:busy,className:'rounded-xl bg-white/95 px-4 py-2 text-xs font-black text-slate-950 shadow hover:bg-white disabled:opacity-60',children:busy?'Creating...':'Save Custom Theme'})
       ]})
     ]}),
-    (0,L.jsxs)("div",{className:"rounded-3xl border border-border bg-card p-6 space-y-3 shadow-md",children:[
-      (0,L.jsx)("h3",{className:"text-sm font-black text-foreground",children:"Saved Custom Themes ("+themes.length+")"}),
-      loading?(0,L.jsx)("p",{className:"text-xs text-muted-foreground",children:"Loading themes…"}):themes.length===0?(0,L.jsx)("p",{className:"text-xs text-muted-foreground",children:"No custom themes saved yet. Create one above!"}):(0,L.jsx)("div",{className:"grid gap-3 sm:grid-cols-2",children:themes.map(th=>(0,L.jsxs)("div",{className:"flex items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/30 p-3.5",children:[
-        (0,L.jsxs)("div",{className:"flex items-center gap-3 min-w-0",children:[
-          (0,L.jsx)("span",{className:"amgv-swatch",style:{background:th.accent||("hsl("+(th.hue||190)+" 90% 56%)")}}),
-          (0,L.jsxs)("div",{className:"min-w-0",children:[
-            (0,L.jsx)("p",{className:"text-xs font-black text-foreground truncate",children:th.name}),
-            (0,L.jsx)("p",{className:"text-[10px] text-muted-foreground",children:th.rainbow?"Rainbow Mode":"Hue "+th.hue+"°"})
+    (0,L.jsxs)('div',{className:'rounded-3xl border border-border bg-card p-5 space-y-3 shadow-md',children:[
+      (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'Custom Themes ('+themes.length+')'}),
+      loading?(0,L.jsx)('p',{className:'text-xs text-muted-foreground',children:'Loading themes...'}):themes.length?(0,L.jsx)('div',{className:'grid gap-2.5 sm:grid-cols-2',children:themes.map(th=>(0,L.jsxs)('div',{className:'flex items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/40 px-3.5 py-2.5',children:[
+        (0,L.jsxs)('div',{className:'flex items-center gap-2.5 min-w-0',children:[
+          (0,L.jsx)('span',{className:'h-8 w-8 rounded-lg shrink-0 border border-white/15',style:{background:swatchFor(th)}}),
+          (0,L.jsxs)('div',{className:'min-w-0',children:[
+            (0,L.jsx)('p',{className:'text-xs font-black truncate',children:th.name}),
+            (0,L.jsx)('p',{className:'text-[10px] text-muted-foreground',children:'Hue '+th.hue+'°'})
           ]})
         ]}),
-        (0,L.jsxs)("div",{className:"flex items-center gap-1.5 shrink-0",children:[
-          (0,L.jsx)("button",{type:"button",disabled:busy,onClick:()=>setDefault(th.name),className:"rounded-lg border border-primary/40 bg-primary/15 px-2.5 py-1 text-[10px] font-bold text-primary hover:bg-primary/25",children:cur===th.name?"Active":"Use"}),
-          (0,L.jsx)("button",{type:"button",disabled:busy,onClick:()=>delTheme(th),className:"rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[10px] font-bold text-rose-300 hover:bg-rose-500/20",children:"Delete"})
+        (0,L.jsxs)('div',{className:'flex items-center gap-1.5 shrink-0',children:[
+          (0,L.jsx)('button',{type:'button',disabled:busy,onClick:()=>previewTheme(th),className:'rounded-lg border border-border bg-secondary px-2 py-1 text-[10px] font-bold',children:'Try'}),
+          (0,L.jsx)('button',{type:'button',disabled:busy,onClick:()=>setDefault(th),className:'rounded-lg bg-primary px-2 py-1 text-[10px] font-black text-primary-foreground',children:cur===th.name?'Active':'Use'}),
+          (0,L.jsx)('button',{type:'button',disabled:busy,onClick:()=>delTheme(th),className:'rounded-lg border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-[10px] font-bold text-rose-300',children:'Del'})
         ]})
-      ]},th.id||th.name))})
+      ]},th.id||th.name))}):(0,L.jsx)('p',{className:'text-xs text-muted-foreground',children:'No custom themes saved yet.'})
     ]})
   ]});
 }
-
 function AmgvAdminControlsTab({siteForm,setSiteForm,saveSiteSettings,setAdminTab,notify}){
   let[busy,setBusy]=(0,_.useState)(false);
   let toggle=async(key,label)=>{
@@ -1762,8 +1802,328 @@ function AmgvAdminLogsTab({audits,refetchAudit,setAdminTab,notify}){
     ]})
   ]});
 }
+function AmgvAdminAnalyticsTab({notify,setAdminTab}){
+  let[sum,setSum]=(0,_.useState)(null);
+  let[stats,setStats]=(0,_.useState)({pets:0,missing:0,exotic:0});
+  let[health,setHealth]=(0,_.useState)([]);
+  let[checking,setChecking]=(0,_.useState)(false);
+  let load=async()=>{
+    try{
+      let[a,ch,ex]=await Promise.all([
+        fetch('/api/analytics/summary').then(r=>r.json()).catch(()=>null),
+        fetch('/api/admin/catalog-health').then(r=>r.json()).catch(()=>null),
+        fetch('/api/apps/6ad38c14b92beddf7aa3fec8/entities/Pet?q='+encodeURIComponent(JSON.stringify({is_exotic:true}))+'&limit=1').then(r=>r.json()).catch(()=>({total:0}))
+      ]);
+      setSum(a);
+      setStats({
+        pets:ch?.total??0,
+        missing:(ch?.missing_elve??0)+(ch?.missing_amvgg??0),
+        exotic:ex?.total??0
+      });
+    }catch{}
+  };
+  let runHealth=async()=>{
+    setChecking(true);
+    let endpoints=[
+      ['Settings','/api/settings'],
+      ['Themes','/api/themes'],
+      ['Updates','/api/updates'],
+      ['Value Updates','/api/value-updates'],
+      ['Pet Catalog','/api/apps/6ad38c14b92beddf7aa3fec8/entities/Pet?limit=1'],
+      ['Catalog Health','/api/admin/catalog-health'],
+      ['Diagnostics','/api/admin/diagnostics']
+    ];
+    let results=[];
+    for(let[label,url]of endpoints){
+      let t0=performance.now();
+      try{
+        let r=await fetch(url);
+        results.push({label,url,status:r.status,ok:r.ok,ms:Math.round(performance.now()-t0)});
+      }catch{
+        results.push({label,url,status:0,ok:false,ms:Math.round(performance.now()-t0)});
+      }
+    }
+    setHealth(results);
+    setChecking(false);
+    notify('Health check complete: '+results.filter(x=>x.ok).length+'/'+results.length+' OK');
+  };
+  (0,_.useEffect)(()=>{load();runHealth();},[]);
+  let days=Array.isArray(sum?.days)?sum.days:[];
+  let maxVis=Math.max(1,...days.map(d=>d.visitors||0));
+  return(0,L.jsxs)('div',{className:'space-y-5',children:[
+    (0,L.jsxs)('div',{className:'grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs',children:[
+      (0,L.jsxs)('div',{className:'amgv-adm-kpi amgv-adm-kpi-cyan',children:[(0,L.jsx)('p',{className:'amgv-adm-kpi-lbl',children:'Total Visitors'}),(0,L.jsx)('p',{className:'amgv-adm-kpi-val tabular-nums',children:sum?.totalVisitors?.toLocaleString?.()??'—'})]}),
+      (0,L.jsxs)('div',{className:'amgv-adm-kpi amgv-adm-kpi-emerald',children:[(0,L.jsx)('p',{className:'amgv-adm-kpi-lbl',children:'Calculator Uses'}),(0,L.jsx)('p',{className:'amgv-adm-kpi-val tabular-nums',children:sum?.totalCalculations?.toLocaleString?.()??'—'})]}),
+      (0,L.jsxs)('div',{className:'amgv-adm-kpi amgv-adm-kpi-violet',children:[(0,L.jsx)('p',{className:'amgv-adm-kpi-lbl',children:'Catalog Items'}),(0,L.jsx)('p',{className:'amgv-adm-kpi-val tabular-nums',children:stats.pets.toLocaleString()})]}),
+      (0,L.jsxs)('div',{className:'amgv-adm-kpi amgv-adm-kpi-amber',children:[(0,L.jsx)('p',{className:'amgv-adm-kpi-lbl',children:'Exotic / Missing'}),(0,L.jsx)('p',{className:'amgv-adm-kpi-val tabular-nums',children:stats.exotic+' / '+stats.missing})]})
+    ]}),
+    (0,L.jsxs)('div',{className:'rounded-3xl border border-border bg-card p-5 space-y-4 shadow-md',children:[
+      (0,L.jsxs)('div',{className:'flex items-center justify-between gap-2',children:[
+        (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'7-Day Activity'}),
+        (0,L.jsx)('button',{type:'button',onClick:load,className:'rounded-lg border border-border bg-secondary px-2.5 py-1 text-[11px] font-bold hover:border-primary/50',children:'Refresh'})
+      ]}),
+      days.length?(0,L.jsx)('div',{className:'grid grid-cols-7 gap-2 items-end h-36 pt-2',children:days.map(d=>(0,L.jsxs)('div',{className:'flex flex-col items-center gap-1 h-full justify-end',title:d.date+': '+d.visitors+' visitors, '+d.calc_uses+' calcs',children:[
+        (0,L.jsx)('span',{className:'text-[10px] font-bold text-muted-foreground tabular-nums',children:d.visitors}),
+        (0,L.jsx)('div',{className:'w-full rounded-t-lg bg-gradient-to-t from-primary/60 to-primary min-h-[6px] transition-all',style:{height:Math.max(8,Math.round(((d.visitors||0)/maxVis)*100))+'%'}}),
+        (0,L.jsx)('span',{className:'text-[9px] text-muted-foreground',children:String(d.date||'').slice(5)})
+      ]},d.date))}):(0,L.jsx)('p',{className:'text-xs text-muted-foreground',children:'No analytics data yet.'})
+    ]}),
+    (0,L.jsxs)('div',{className:'rounded-3xl border border-border bg-card p-5 space-y-3 shadow-md',children:[
+      (0,L.jsxs)('div',{className:'flex items-center justify-between gap-2',children:[
+        (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'Live API Health Check'}),
+        (0,L.jsx)('button',{type:'button',disabled:checking,onClick:runHealth,className:'rounded-lg bg-primary px-3 py-1.5 text-[11px] font-black text-primary-foreground disabled:opacity-60',children:checking?'Checking...':'Re-Run Check'})
+      ]}),
+      (0,L.jsx)('div',{className:'grid gap-2 sm:grid-cols-2',children:health.map(h=>(0,L.jsxs)('div',{className:'flex items-center justify-between rounded-xl border border-border bg-secondary/40 px-3 py-2 text-xs',children:[
+        (0,L.jsxs)('div',{className:'min-w-0',children:[
+          (0,L.jsx)('p',{className:'font-bold truncate',children:h.label}),
+          (0,L.jsx)('p',{className:'text-[10px] text-muted-foreground truncate',children:h.url})
+        ]}),
+        (0,L.jsx)('span',{className:'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black '+(h.ok?'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40':'bg-rose-500/15 text-rose-300 border border-rose-500/40'),children:(h.ok?'OK ':'ERR ')+h.status+' · '+h.ms+'ms'})
+      ]},h.url))})
+    ]})
+  ]});
+}
+function AmgvAdminStudioTab({qc,notify}){
+  let[q,setQ]=(0,_.useState)('');
+  let[cat,setCat]=(0,_.useState)('all');
+  let[items,setItems]=(0,_.useState)([]);
+  let[catCounts,setCatCounts]=(0,_.useState)({});
+  let[loading,setLoading]=(0,_.useState)(false);
+  let[editing,setEditing]=(0,_.useState)(null);
+  let[busy,setBusy]=(0,_.useState)(false);
+  let[newItem,setNewItem]=(0,_.useState)({name:'',category:'pets',rarity:'Legendary',elvebredd_value:'',amvgg_value:'',demand:'3',is_exotic:false,image_url:''});
+  let searchItems=async(term,category)=>{
+    setLoading(true);
+    try{
+      let filter={};
+      if(category&&category!=='all')filter.category=category;
+      if(term&&term.trim())filter.name=term.trim();
+      let r=await fetch('/api/apps/6ad38c14b92beddf7aa3fec8/entities/Pet?q='+encodeURIComponent(JSON.stringify(filter))+'&sort=-value&limit=24');
+      let d=await r.json().catch(()=>({items:[]}));
+      setItems(Array.isArray(d.items)?d.items:[]);
+    }catch{}
+    setLoading(false);
+  };
+  let loadCounts=async()=>{
+    try{
+      let r=await fetch('/api/admin/diagnostics');
+      let d=await r.json().catch(()=>null);
+      if(d&&d.categories&&typeof d.categories==='object')setCatCounts(d.categories);
+    }catch{}
+  };
+  (0,_.useEffect)(()=>{loadCounts();searchItems('','all');},[]);
+  let saveEdit=async ev=>{
+    ev.preventDefault();
+    if(!editing)return;
+    setBusy(true);
+    try{
+      let body={
+        elvebredd_value:editing.elvebredd_value===''?null:Number(editing.elvebredd_value),
+        amvgg_value:editing.amvgg_value===''?null:Number(editing.amvgg_value),
+        demand:Number(editing.demand)||1,
+        rarity:editing.rarity,
+        is_exotic:Boolean(editing.is_exotic)
+      };
+      let r=await fetch('/api/admin/pets/'+encodeURIComponent(editing.id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      let d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.error||'Save failed');
+      setEditing(null);
+      if(qc)qc.invalidateQueries();
+      await searchItems(q,cat);
+      notify('Saved value update for '+(d.name||editing.name)+'!');
+    }catch(e){notify(e.message||'Failed to save item.');}
+    setBusy(false);
+  };
+  let addItem=async ev=>{
+    ev.preventDefault();
+    if(!newItem.name.trim())return notify('Enter a pet or item name.');
+    setBusy(true);
+    try{
+      let r=await fetch('/api/admin/pets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(newItem)});
+      let d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.error||'Add failed');
+      setNewItem({name:'',category:'pets',rarity:'Legendary',elvebredd_value:'',amvgg_value:'',demand:'3',is_exotic:false,image_url:''});
+      if(qc)qc.invalidateQueries();
+      await loadCounts();
+      await searchItems(q,cat);
+      notify('Added "'+(d.name||newItem.name)+'" to catalog!');
+    }catch(e){notify(e.message||'Could not add item.');}
+    setBusy(false);
+  };
+  let catKeys=Object.keys(catCounts);
+  return(0,L.jsxs)('div',{className:'space-y-5',children:[
+    catKeys.length>0&&(0,L.jsxs)('div',{className:'rounded-3xl border border-border bg-card p-5 space-y-3 shadow-md',children:[
+      (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'Category Breakdown'}),
+      (0,L.jsxs)('div',{className:'flex flex-wrap gap-2',children:[
+        (0,L.jsx)('button',{type:'button',onClick:()=>{setCat('all');searchItems(q,'all');},className:'rounded-xl border px-3 py-1.5 text-[11px] font-bold capitalize '+(cat==='all'?'border-primary bg-primary/20 text-primary':'border-border bg-secondary text-muted-foreground'),children:'All'}),
+        catKeys.map(ck=>(0,L.jsx)('button',{type:'button',onClick:()=>{setCat(ck);searchItems(q,ck);},className:'rounded-xl border px-3 py-1.5 text-[11px] font-bold capitalize '+(cat===ck?'border-primary bg-primary/20 text-primary':'border-border bg-secondary text-muted-foreground'),children:ck+' ('+catCounts[ck]+')'},ck))
+      ]})
+    ]}),
+    (0,L.jsxs)('div',{className:'rounded-3xl border border-border bg-card p-5 space-y-4 shadow-md',children:[
+      (0,L.jsxs)('form',{onSubmit:ev=>{ev.preventDefault();searchItems(q,cat);},className:'flex flex-wrap gap-2',children:[
+        (0,L.jsx)('input',{value:q,onChange:ev=>setQ(ev.target.value),placeholder:'Search any pet or item (e.g. ssbd, cow, bat dragon)...',className:'flex-1 min-w-[200px] rounded-xl border border-border bg-secondary px-3 py-2 text-xs'}),
+        (0,L.jsx)('button',{type:'submit',className:'rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground',children:'Search'})
+      ]}),
+      editing&&(0,L.jsxs)('form',{onSubmit:saveEdit,className:'rounded-2xl border border-primary/40 bg-primary/10 p-4 space-y-3',children:[
+        (0,L.jsxs)('div',{className:'flex items-center justify-between gap-2',children:[
+          (0,L.jsx)('p',{className:'text-xs font-black text-foreground',children:'Editing: '+editing.name}),
+          (0,L.jsx)('button',{type:'button',onClick:()=>setEditing(null),className:'text-xs font-bold text-muted-foreground hover:text-foreground',children:'Cancel'})
+        ]}),
+        (0,L.jsxs)('div',{className:'grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs',children:[
+          (0,L.jsxs)('label',{className:'flex flex-col gap-1 font-bold text-[10px] text-muted-foreground',children:['Elve Value',(0,L.jsx)('input',{type:'number',step:'any',value:editing.elvebredd_value,onChange:ev=>setEditing({...editing,elvebredd_value:ev.target.value}),className:'rounded-lg border border-border bg-secondary px-2.5 py-1.5 text-xs text-foreground'})]}),
+          (0,L.jsxs)('label',{className:'flex flex-col gap-1 font-bold text-[10px] text-muted-foreground',children:['AMVGG Value',(0,L.jsx)('input',{type:'number',step:'any',value:editing.amvgg_value,onChange:ev=>setEditing({...editing,amvgg_value:ev.target.value}),className:'rounded-lg border border-border bg-secondary px-2.5 py-1.5 text-xs text-foreground'})]}),
+          (0,L.jsxs)('label',{className:'flex flex-col gap-1 font-bold text-[10px] text-muted-foreground',children:['Demand (1-5)',(0,L.jsx)('input',{type:'number',min:1,max:5,value:editing.demand,onChange:ev=>setEditing({...editing,demand:ev.target.value}),className:'rounded-lg border border-border bg-secondary px-2.5 py-1.5 text-xs text-foreground'})]}),
+          (0,L.jsxs)('label',{className:'flex flex-col gap-1 font-bold text-[10px] text-muted-foreground',children:['Rarity',(0,L.jsx)('select',{value:editing.rarity||'Common',onChange:ev=>setEditing({...editing,rarity:ev.target.value}),className:'rounded-lg border border-border bg-secondary px-2 py-1.5 text-xs text-foreground',children:['Common','Uncommon','Rare','Ultra-Rare','Legendary'].map(rv=>(0,L.jsx)('option',{value:rv,children:rv},rv))})]})
+        ]}),
+        (0,L.jsxs)('div',{className:'flex flex-wrap items-center justify-between gap-2',children:[
+          (0,L.jsxs)('label',{className:'inline-flex items-center gap-2 text-xs font-bold cursor-pointer',children:[
+            (0,L.jsx)('input',{type:'checkbox',checked:Boolean(editing.is_exotic),onChange:ev=>setEditing({...editing,is_exotic:ev.target.checked})}),
+            'Mark as Exotic'
+          ]}),
+          (0,L.jsx)('button',{type:'submit',disabled:busy,className:'rounded-xl bg-primary px-4 py-1.5 text-xs font-black text-primary-foreground disabled:opacity-60',children:busy?'Saving...':'Save Value'})
+        ]})
+      ]}),
+      loading?(0,L.jsx)('p',{className:'text-xs text-muted-foreground py-4 text-center',children:'Searching catalog...'}):(0,L.jsx)('div',{className:'grid gap-2 sm:grid-cols-2 lg:grid-cols-3',children:items.map(it=>(0,L.jsxs)('button',{type:'button',onClick:()=>setEditing({id:it.id,name:it.name,elvebredd_value:it.elvebredd_value??'',amvgg_value:it.amvgg_value??'',demand:it.demand??2,rarity:it.rarity||'Common',is_exotic:Boolean(it.is_exotic)}),className:'flex items-center justify-between gap-2 rounded-2xl border border-border bg-secondary/40 hover:border-primary/50 p-2.5 text-left transition-colors',children:[
+        (0,L.jsxs)('div',{className:'flex items-center gap-2.5 min-w-0',children:[
+          (0,L.jsx)('img',{src:it.image_url||it.alternate_image_url||'/icon.png',alt:it.name,className:'h-9 w-9 rounded-lg object-contain bg-black/20 shrink-0'}),
+          (0,L.jsxs)('div',{className:'min-w-0',children:[
+            (0,L.jsx)('p',{className:'text-xs font-black truncate',children:it.name}),
+            (0,L.jsx)('p',{className:'text-[10px] text-muted-foreground capitalize',children:(it.category||'pets')+(it.is_exotic?' · Exotic':'')})
+          ]})
+        ]}),
+        (0,L.jsxs)('div',{className:'text-right shrink-0',children:[
+          (0,L.jsx)('p',{className:'text-[11px] font-black text-primary tabular-nums',children:it.elvebredd_value??'—'}),
+          (0,L.jsx)('p',{className:'text-[9px] text-muted-foreground tabular-nums',children:'GG: '+(it.amvgg_value??'—')})
+        ]})
+      ]},it.id))})
+    ]}),
+    (0,L.jsxs)('form',{onSubmit:addItem,className:'rounded-3xl border border-border bg-card p-5 space-y-3 shadow-md',children:[
+      (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'Quick Add New Pet / Item'}),
+      (0,L.jsxs)('div',{className:'grid gap-2.5 sm:grid-cols-3 text-xs',children:[
+        (0,L.jsx)('input',{value:newItem.name,onChange:ev=>setNewItem({...newItem,name:ev.target.value}),placeholder:'Item name',className:'rounded-xl border border-border bg-secondary px-3 py-2'}),
+        (0,L.jsx)('select',{value:newItem.category,onChange:ev=>setNewItem({...newItem,category:ev.target.value}),className:'rounded-xl border border-border bg-secondary px-3 py-2 capitalize',children:Sq.map(ck=>(0,L.jsx)('option',{value:ck,children:ck},ck))}),
+        (0,L.jsx)('select',{value:newItem.rarity,onChange:ev=>setNewItem({...newItem,rarity:ev.target.value}),className:'rounded-xl border border-border bg-secondary px-3 py-2',children:['Common','Uncommon','Rare','Ultra-Rare','Legendary'].map(rv=>(0,L.jsx)('option',{value:rv,children:rv},rv))}),
+        (0,L.jsx)('input',{type:'number',step:'any',value:newItem.elvebredd_value,onChange:ev=>setNewItem({...newItem,elvebredd_value:ev.target.value}),placeholder:'Elvebredd value',className:'rounded-xl border border-border bg-secondary px-3 py-2'}),
+        (0,L.jsx)('input',{type:'number',step:'any',value:newItem.amvgg_value,onChange:ev=>setNewItem({...newItem,amvgg_value:ev.target.value}),placeholder:'AMVGG value',className:'rounded-xl border border-border bg-secondary px-3 py-2'}),
+        (0,L.jsx)('input',{value:newItem.image_url,onChange:ev=>setNewItem({...newItem,image_url:ev.target.value}),placeholder:'Image URL (optional)',className:'rounded-xl border border-border bg-secondary px-3 py-2'})
+      ]}),
+      (0,L.jsxs)('div',{className:'flex flex-wrap items-center justify-between gap-2',children:[
+        (0,L.jsxs)('label',{className:'inline-flex items-center gap-2 text-xs font-bold cursor-pointer',children:[
+          (0,L.jsx)('input',{type:'checkbox',checked:Boolean(newItem.is_exotic),onChange:ev=>setNewItem({...newItem,is_exotic:ev.target.checked})}),
+          'Exotic item'
+        ]}),
+        (0,L.jsx)('button',{type:'submit',disabled:busy,className:'rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground disabled:opacity-60',children:busy?'Adding...':'Add Item'})
+      ]})
+    ]})
+  ]});
+}
+function AmgvAdminSecurityTab({siteForm,setSiteForm,saveSiteSettings,notify,onLock,triggerSync}){
+  let[pwStatus,setPwStatus]=(0,_.useState)(null);
+  let[newPw,setNewPw]=(0,_.useState)('');
+  let[confirmPw,setConfirmPw]=(0,_.useState)('');
+  let[busy,setBusy]=(0,_.useState)(false);
+  let loadStatus=async()=>{
+    try{
+      let r=await fetch('/api/admin/password-status');
+      if(r.ok)setPwStatus(await r.json());
+    }catch{}
+  };
+  (0,_.useEffect)(()=>{loadStatus();},[]);
+  let changePw=async ev=>{
+    ev.preventDefault();
+    if(newPw.trim().length<6)return notify('New password must be at least 6 characters.');
+    if(newPw!==confirmPw)return notify('Passwords do not match.');
+    setBusy(true);
+    try{
+      let r=await fetch('/api/admin/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({newPassword:newPw.trim()})});
+      let d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.error||'Failed to update password');
+      setNewPw('');setConfirmPw('');
+      await loadStatus();
+      notify('Admin password updated!');
+    }catch(e){notify(e.message||'Could not update password.');}
+    setBusy(false);
+  };
+  let resetPw=async()=>{
+    setBusy(true);
+    try{
+      let r=await fetch('/api/admin/reset-password',{method:'POST'});
+      let d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.error||'Reset failed');
+      await loadStatus();
+      notify('Admin password reset to default.');
+    }catch(e){notify(e.message||'Could not reset password.');}
+    setBusy(false);
+  };
+  let createBackup=async()=>{
+    try{
+      let r=await fetch('/api/admin/backups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label:'Quick snapshot'})});
+      if(!r.ok)throw new Error('Backup failed');
+      notify('Snapshot backup created!');
+    }catch(e){notify(e.message||'Failed to create backup.');}
+  };
+  let exportSettings=()=>{
+    let blob=new Blob([JSON.stringify(siteForm,null,2)],{type:'application/json'});
+    let u=URL.createObjectURL(blob);
+    let a=document.createElement('a');a.href=u;a.download='amgv-settings.json';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),4000);
+    notify('Exported settings JSON.');
+  };
+  return(0,L.jsxs)('div',{className:'space-y-5',children:[
+    (0,L.jsxs)('div',{className:'rounded-3xl border border-border bg-card p-5 space-y-4 shadow-md',children:[
+      (0,L.jsxs)('div',{className:'flex flex-wrap items-center justify-between gap-2',children:[
+        (0,L.jsxs)('div',{children:[
+          (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'Admin Panel Password'}),
+          (0,L.jsx)('p',{className:'text-[11px] text-muted-foreground',children:'Stored hashed on the server with scrypt + salt.'})
+        ]}),
+        (0,L.jsx)('span',{className:'rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-wider '+(pwStatus?.custom?'border-emerald-500/40 bg-emerald-500/15 text-emerald-300':'border-amber-500/40 bg-amber-500/15 text-amber-300'),children:pwStatus?(pwStatus.source==='custom'?'Custom Password':(pwStatus.source==='env'?'Env Secret':'Default Password')):'Checking...'})
+      ]}),
+      (0,L.jsxs)('form',{onSubmit:changePw,className:'grid gap-3 sm:grid-cols-2',children:[
+        (0,L.jsx)('input',{type:'password',value:newPw,onChange:ev=>setNewPw(ev.target.value),placeholder:'New password (min 6 chars)',className:'rounded-xl border border-border bg-secondary px-3 py-2 text-xs'}),
+        (0,L.jsx)('input',{type:'password',value:confirmPw,onChange:ev=>setConfirmPw(ev.target.value),placeholder:'Confirm new password',className:'rounded-xl border border-border bg-secondary px-3 py-2 text-xs'}),
+        (0,L.jsxs)('div',{className:'sm:col-span-2 flex flex-wrap gap-2',children:[
+          (0,L.jsx)('button',{type:'submit',disabled:busy,className:'rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground disabled:opacity-60',children:busy?'Saving...':'Save New Password'}),
+          pwStatus?.custom&&(0,L.jsx)('button',{type:'button',disabled:busy,onClick:resetPw,className:'rounded-xl border border-border bg-secondary px-4 py-2 text-xs font-bold hover:border-rose-400/50',children:'Reset to Default'})
+        ]})
+      ]})
+    ]}),
+    (0,L.jsxs)('div',{className:'rounded-3xl border border-border bg-card p-5 space-y-3 shadow-md',children:[
+      (0,L.jsxs)('div',{className:'flex items-center justify-between gap-2',children:[
+        (0,L.jsxs)('div',{children:[
+          (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'Maintenance Notice'}),
+          (0,L.jsx)('p',{className:'text-[11px] text-muted-foreground',children:'Toggle an optional maintenance message saved in site settings.'})
+        ]}),
+        (0,L.jsx)('button',{type:'button',onClick:()=>{let next=!siteForm.maintenance_mode;setSiteForm({...siteForm,maintenance_mode:next});saveSiteSettings({maintenance_mode:next});},className:'rounded-full border px-3 py-1 text-[11px] font-black '+(siteForm.maintenance_mode?'border-amber-400 bg-amber-500/20 text-amber-300':'border-border bg-secondary text-muted-foreground'),children:siteForm.maintenance_mode?'ON':'OFF'})
+      ]}),
+      (0,L.jsx)('input',{value:siteForm.maintenance_message||'',onChange:ev=>setSiteForm({...siteForm,maintenance_message:ev.target.value}),placeholder:'Optional maintenance message...',className:'w-full rounded-xl border border-border bg-secondary px-3 py-2 text-xs'}),
+      (0,L.jsx)('button',{type:'button',onClick:()=>saveSiteSettings({maintenance_mode:Boolean(siteForm.maintenance_mode),maintenance_message:siteForm.maintenance_message||''}),className:'rounded-xl border border-primary/40 bg-primary/15 px-4 py-2 text-xs font-bold text-primary hover:bg-primary/25',children:'Save Maintenance Settings'})
+    ]}),
+    (0,L.jsxs)('div',{className:'rounded-3xl border border-border bg-card p-5 space-y-3 shadow-md',children:[
+      (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'One-Click UI Style Presets'}),
+      (0,L.jsxs)('div',{className:'grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs',children:[
+        (0,L.jsx)('button',{type:'button',onClick:()=>saveSiteSettings({custom_css:'.rounded-3xl{border-radius:1rem!important;}.rounded-2xl{border-radius:0.75rem!important;}'}),className:'rounded-xl border border-border bg-secondary px-3 py-2 font-bold hover:border-primary/50',children:'Compact Corners'}),
+        (0,L.jsx)('button',{type:'button',onClick:()=>saveSiteSettings({custom_css:'header,.rounded-3xl,.rounded-2xl{backdrop-filter:blur(18px)!important;}'}),className:'rounded-xl border border-border bg-secondary px-3 py-2 font-bold hover:border-primary/50',children:'Extra Glass Blur'}),
+        (0,L.jsx)('button',{type:'button',onClick:()=>saveSiteSettings({custom_css:'button.bg-primary{box-shadow:0 0 22px hsl(var(--primary)/.45)!important;}'}),className:'rounded-xl border border-border bg-secondary px-3 py-2 font-bold hover:border-primary/50',children:'Glow Buttons'}),
+        (0,L.jsx)('button',{type:'button',onClick:()=>saveSiteSettings({custom_css:''}),className:'rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 font-bold text-rose-300 hover:bg-rose-500/20',children:'Reset Custom CSS'})
+      ]})
+    ]}),
+    (0,L.jsxs)('div',{className:'rounded-3xl border border-border bg-card p-5 space-y-3 shadow-md',children:[
+      (0,L.jsx)('h3',{className:'text-sm font-black text-foreground',children:'Quick Admin Actions'}),
+      (0,L.jsxs)('div',{className:'grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs',children:[
+        (0,L.jsx)('button',{type:'button',onClick:()=>{if(typeof triggerSync==='function')triggerSync();else notify('Open Auto-Sync tab to sync.');},className:'rounded-xl border border-primary/40 bg-primary/15 px-3 py-2.5 font-bold text-primary hover:bg-primary/25',children:'Sync Values Now'}),
+        (0,L.jsx)('button',{type:'button',onClick:createBackup,className:'rounded-xl border border-border bg-secondary px-3 py-2.5 font-bold hover:border-primary/50',children:'Create Backup'}),
+        (0,L.jsx)('button',{type:'button',onClick:()=>saveSiteSettings({announcement:'',announcement_enabled:false}),className:'rounded-xl border border-border bg-secondary px-3 py-2.5 font-bold hover:border-amber-400/50',children:'Clear Banner'}),
+        (0,L.jsx)('button',{type:'button',onClick:()=>saveSiteSettings({youtube_channel_name:'',youtube_channel_url:'',youtube_credits:'',youtube_pfp:'',youtube_banner:'',clear_fields:['youtube_channel_name','youtube_channel_url','youtube_credits','youtube_pfp','youtube_banner']}),className:'rounded-xl border border-border bg-secondary px-3 py-2.5 font-bold hover:border-rose-400/50',children:'Clear YouTube'}),
+        (0,L.jsx)('button',{type:'button',onClick:()=>saveSiteSettings({discord_server_name:'',discord_url:'',discord_description:'',discord_pfp:'',discord_banner:'',discord_members:'',clear_fields:['discord_server_name','discord_url','discord_description','discord_pfp','discord_banner','discord_members']}),className:'rounded-xl border border-border bg-secondary px-3 py-2.5 font-bold hover:border-rose-400/50',children:'Clear Discord'}),
+        (0,L.jsx)('button',{type:'button',onClick:()=>saveSiteSettings({default_theme:'Haetae Typhoon',default_effect:'typhoon'}),className:'rounded-xl border border-border bg-secondary px-3 py-2.5 font-bold hover:border-cyan-400/50',children:'Reset Theme'}),
+        (0,L.jsx)('button',{type:'button',onClick:exportSettings,className:'rounded-xl border border-border bg-secondary px-3 py-2.5 font-bold hover:border-primary/50',children:'Export Settings'}),
+        (0,L.jsx)('button',{type:'button',onClick:onLock,className:'rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2.5 font-bold text-rose-300 hover:bg-rose-500/25',children:'Sign Out'})
+      ]})
+    ]})
+  ]});
+}
 function Tq({qc:e,onLock}){
-  let[adminTab,setAdminTab]=(0,_.useState)('overview');let[openFolders,setOpenFolders]=(0,_.useState)(()=>{try{let raw=localStorage.getItem('amgv_admin_folders_v1');if(raw){let p=JSON.parse(raw);if(p&&typeof p==='object')return p;}}catch{}return{home:true,site:true,catalog:true,logs:true};});let saveFolders=next=>{setOpenFolders(next);try{localStorage.setItem('amgv_admin_folders_v1',JSON.stringify(next));}catch{}};let toggleFolder=id=>saveFolders({...openFolders,[id]:!openFolders[id]});
+  let[adminTab,setAdminTab]=(0,_.useState)('overview');let[openFolders,setOpenFolders]=(0,_.useState)(()=>{try{let raw=localStorage.getItem('amgv_admin_folders_v1');if(raw){let p=JSON.parse(raw);if(p&&typeof p==='object')return p;}}catch{}return{home:true,site:true,catalog:true,tools:true,logs:true};});let saveFolders=next=>{setOpenFolders(next);try{localStorage.setItem('amgv_admin_folders_v1',JSON.stringify(next));}catch{}};let toggleFolder=id=>saveFolders({...openFolders,[id]:!openFolders[id]});
   let[siteLoaded,setSiteLoaded]=(0,_.useState)(false);
   let[savedSnap,setSavedSnap]=(0,_.useState)(null);
   let[nowTick,setNowTick]=(0,_.useState)(()=>Date.now());
@@ -1781,7 +2141,7 @@ function Tq({qc:e,onLock}){
   let[syncBusy,setSyncBusy]=(0,_.useState)(false);
   let[syncProg,setSyncProg]=(0,_.useState)(null);
   let[syncErr,setSyncErr]=(0,_.useState)('');
-  let[siteForm,setSiteForm]=(0,_.useState)({announcement:'',announcement_enabled:true,announcement_repeats:8,announcement_speed:20,announcement_style:'marquee',announcement_color:'cyan',site_title:'GLITCH VALUES',site_subtitle:'(AMGV)',discord_server_name:'',discord_url:'',discord_description:'',discord_pfp:'',discord_banner:'',discord_members:'',youtube_channel_name:'Ocean',youtube_channel_url:'',youtube_credits:'Official AMGV YouTube Credits',youtube_pfp:'',youtube_banner:'',pinned_credits:['discord'],default_theme:'Haetae Typhoon',default_effect:'typhoon',music_autoplay:true,staff_hiring_active:true,chat_locked:false,custom_css:''});
+  let[siteForm,setSiteForm]=(0,_.useState)({announcement:'',announcement_enabled:true,announcement_repeats:8,announcement_speed:20,announcement_style:'marquee',announcement_color:'cyan',site_title:'GLITCH VALUES',site_subtitle:'(AMGV)',discord_server_name:'',discord_url:'',discord_description:'',discord_pfp:'',discord_banner:'',discord_members:'',youtube_channel_name:'',youtube_channel_url:'',youtube_credits:'',youtube_pfp:'',youtube_banner:'',pinned_credits:['discord'],default_theme:'Haetae Typhoon',default_effect:'typhoon',music_autoplay:true,staff_hiring_active:true,chat_locked:false,custom_css:''});
   let{data:autoSyncStatus,refetch:refetchAutoSync}=rc({queryKey:['admin-auto-sync-status'],queryFn:()=>fetch('/api/admin/auto-sync-status').then(r=>r.json()).catch(()=>null),refetchInterval:30000});
   let{data:diag,refetch:refetchDiag}=rc({queryKey:['admin-diagnostics'],queryFn:()=>fetch('/api/admin/diagnostics').then(r=>r.json()).catch(()=>null),refetchInterval:30000});
   let nextSyncMins=autoSyncStatus?.next_sync_at?Math.max(0,Math.round((new Date(autoSyncStatus.next_sync_at).getTime()-Date.now())/60000)):null;
@@ -1892,7 +2252,7 @@ function Tq({qc:e,onLock}){
     ['sync','Auto-Sync','Hourly & manual sync'],
     ['health','Value Alerts','Missing values & top 15']
   ]},
-  {id:'logs',icon:'🗂️',label:'Logs & Backups',items:[
+  {id:'tools',icon:'⚡',label:'Studio & Tools',items:[    ['studio','Quick Editor','Fast search, edit & add items'],    ['analytics','Analytics & Health','Traffic chart & API check'],    ['security','Security & Tools','Password, maintenance & actions']  ]},  {id:'logs',icon:'🗂️',label:'Logs & Backups',items:[
     ['audit',`Logs (${audits.length})`,'Searchable audit trail'],
     ['updates',`Updates (${adminUpdates.length})`,'Changelog posts'],
     ['backups','Backups','Snapshots, import & .zip'],
@@ -1947,8 +2307,8 @@ function Tq({qc:e,onLock}){
           (0,L.jsxs)('div',{className:'amgv-folder-actions-row',children:[
             (0,L.jsx)('span',{className:'text-[10px] font-bold uppercase tracking-widest text-muted-foreground',children:'Folders'}),
             (0,L.jsxs)('div',{className:'flex items-center gap-1',children:[
-              (0,L.jsx)('button',{type:'button',onClick:()=>saveFolders({home:true,site:true,catalog:true,logs:true}),className:'amgv-folder-mini-btn',children:'Open All'}),
-              (0,L.jsx)('button',{type:'button',onClick:()=>saveFolders({home:false,site:false,catalog:false,logs:false}),className:'amgv-folder-mini-btn',children:'Fold'})
+              (0,L.jsx)('button',{type:'button',onClick:()=>saveFolders({home:true,site:true,catalog:true,tools:true,logs:true}),className:'amgv-folder-mini-btn',children:'Open All'}),
+              (0,L.jsx)('button',{type:'button',onClick:()=>saveFolders({home:false,site:false,catalog:false,tools:false,logs:false}),className:'amgv-folder-mini-btn',children:'Fold'})
             ]})
           ]}),
           (0,L.jsx)('nav',{className:'amgv-admin-folders-stack',children:adminFolders.map(fl=>{let hasActive=fl.items.some(it=>it[0]===adminTab);let isOpen=Boolean(openFolders[fl.id]);return(0,L.jsxs)('div',{className:'amgv-folder-group'+(hasActive?' is-active':''),children:[
@@ -2015,9 +2375,9 @@ function Tq({qc:e,onLock}){
                 (0,L.jsx)('button',{type:'button',onClick:()=>saveSiteSettings({announcement_enabled:true}),className:'rounded-xl bg-primary px-4 py-2.5 text-xs font-black text-primary-foreground hover:opacity-90',children:'Publish'})
               ]}),
               (0,L.jsxs)('div',{className:'flex flex-wrap gap-1.5 pt-1',children:[
-                ['Haetae Typhoon','Rainbow Prism','Midnight Gold','Sakura Neon','Violet Abyss','Cyber Emerald'].map(tn=>(0,L.jsx)('button',{
+                ['Haetae Typhoon','Midnight Gold','Sakura Neon','Violet Abyss','Cyber Emerald','Crimson Eclipse','Arctic Glacier','Sunset Vaporwave','Obsidian Pearl'].map(tn=>(0,L.jsx)('button',{
                   type:'button',
-                  onClick:()=>saveSiteSettings({default_theme:tn}),
+                  onClick:()=>{if(window.__amgvApplyTheme)window.__amgvApplyTheme(tn,[],true);try{localStorage.setItem('amgv_last_server_default_theme',tn);}catch{}saveSiteSettings({default_theme:tn});},
                   className:'rounded-lg border px-2.5 py-1 text-[10px] font-bold transition-colors '+(siteForm.default_theme===tn?'border-primary bg-primary/20 text-primary':'border-border bg-secondary text-muted-foreground hover:text-foreground'),
                   children:tn
                 },tn))
@@ -2392,7 +2752,7 @@ function Tq({qc:e,onLock}){
   adminTab==='controls'&&(0,L.jsx)(AmgvAdminControlsTab,{siteForm,setSiteForm,saveSiteSettings,setAdminTab:selectTab,notify}),
   adminTab==='health'&&(0,L.jsx)(AmgvAdminHealthTab,{runFullSync,syncBusy,notify}),
   adminTab==='backups'&&(0,L.jsx)(AmgvAdminBackupsTab,{qc:e,refreshSiteFromServer,notify}),
-  adminTab==='cleanup'&&(0,L.jsx)(AmgvAdminCleanupTab,{setAdminTab:selectTab,notify})      ]})
+  adminTab==='cleanup'&&(0,L.jsx)(AmgvAdminCleanupTab,{setAdminTab:selectTab,notify}),  adminTab==='studio'&&(0,L.jsx)(AmgvAdminStudioTab,{qc:e,notify}),  adminTab==='analytics'&&(0,L.jsx)(AmgvAdminAnalyticsTab,{notify,setAdminTab:selectTab}),  adminTab==='security'&&(0,L.jsx)(AmgvAdminSecurityTab,{siteForm,setSiteForm,saveSiteSettings,notify,onLock,triggerSync:()=>selectTab('sync')})      ]})
     ]})
   ]});
 }
@@ -2758,13 +3118,17 @@ TJ=[
   {name:'Crimson Eclipse',description:'Smoked onyx shadows lit by blazing ruby-red embers',builtin:true,colors:{background:'354 42% 5%',foreground:'0 25% 98%',card:'354 36% 10%','card-foreground':'0 25% 98%',popover:'354 36% 10%','popover-foreground':'0 25% 98%',primary:'352 94% 60%','primary-foreground':'0 0% 100%',secondary:'354 28% 16%','secondary-foreground':'0 25% 98%',muted:'354 24% 16%','muted-foreground':'354 20% 69%',accent:'24 94% 58%','accent-foreground':'0 0% 100%',border:'354 28% 22%',input:'354 28% 15%',ring:'352 94% 60%'}},
   {name:'Arctic Glacier',description:'Ultra-clean frosted daylight glass with sapphire highlights',builtin:true,colors:{background:'212 48% 97%',foreground:'222 40% 11%',card:'0 0% 100%','card-foreground':'222 40% 11%',popover:'0 0% 100%','popover-foreground':'222 40% 11%',primary:'202 92% 40%','primary-foreground':'0 0% 100%',secondary:'212 36% 91%','secondary-foreground':'222 40% 11%',muted:'212 32% 92%','muted-foreground':'218 18% 42%',accent:'228 84% 56%','accent-foreground':'0 0% 100%',border:'212 26% 84%',input:'212 34% 91%',ring:'202 92% 40%'}},
   {name:'Sunset Vaporwave',description:'Twilight violet dusk with hot coral & electric peach glow',builtin:true,colors:{background:'272 40% 7%',foreground:'28 50% 97%',card:'272 34% 11%','card-foreground':'28 50% 97%',popover:'272 34% 11%','popover-foreground':'28 50% 97%',primary:'14 96% 62%','primary-foreground':'272 55% 8%',secondary:'272 28% 17%','secondary-foreground':'28 50% 97%',muted:'272 24% 17%','muted-foreground':'282 18% 70%',accent:'328 92% 62%','accent-foreground':'0 0% 100%',border:'282 28% 24%',input:'272 28% 16%',ring:'14 96% 62%'}},
-  {name:'Obsidian Pearl',description:'Pure stealth graphite with crisp silver-ice contrast',builtin:true,colors:{background:'220 14% 5%',foreground:'210 20% 98%',card:'220 12% 10%','card-foreground':'210 20% 98%',popover:'220 12% 10%','popover-foreground':'210 20% 98%',primary:'210 30% 92%','primary-foreground':'220 20% 8%',secondary:'220 10% 16%','secondary-foreground':'210 20% 98%',muted:'220 10% 16%','muted-foreground':'215 12% 66%',accent:'196 80% 60%','accent-foreground':'220 20% 8%',border:'220 10% 22%',input:'220 10% 15%',ring:'210 30% 92%'}},
-  {name:'Rainbow Prism',description:'Live animated chromatic spectrum with crisp dark glass',builtin:true,animation:'rainbow',colors:{background:'234 38% 6%',foreground:'0 0% 99%',card:'234 32% 10%','card-foreground':'0 0% 99%',popover:'234 32% 10%','popover-foreground':'0 0% 99%',primary:'195 96% 56%','primary-foreground':'234 45% 8%',secondary:'234 26% 16%','secondary-foreground':'0 0% 99%',muted:'234 24% 16%','muted-foreground':'234 16% 70%',accent:'302 88% 64%','accent-foreground':'0 0% 100%',border:'234 26% 23%',input:'234 26% 15%',ring:'195 96% 56%'}}
+  {name:'Obsidian Pearl',description:'Pure stealth graphite with crisp silver-ice contrast',builtin:true,colors:{background:'220 14% 5%',foreground:'210 20% 98%',card:'220 12% 10%','card-foreground':'210 20% 98%',popover:'220 12% 10%','popover-foreground':'210 20% 98%',primary:'210 30% 92%','primary-foreground':'220 20% 8%',secondary:'220 10% 16%','secondary-foreground':'210 20% 98%',muted:'220 10% 16%','muted-foreground':'215 12% 66%',accent:'196 80% 60%','accent-foreground':'220 20% 8%',border:'220 10% 22%',input:'220 10% 15%',ring:'210 30% 92%'}}
 ],EJ='amgv_theme';
 function DJ(e={}){let t=document.documentElement;for(let n of wJ)e[n]?t.style.setProperty(`--${n}`,e[n]):t.style.removeProperty(`--${n}`)}
-function OJ(){return localStorage.getItem('amgv_theme')||'Haetae Typhoon'}
-function kJ(e){localStorage.setItem(EJ,e)}
-function AJ(e){document.documentElement.classList.toggle('theme-rainbow',e?.animation==='rainbow')}
+function amgvHslColors(hue,bgDark){let h=Math.max(0,Math.min(360,Number(hue)||195)),bg=String(bgDark||'222 45% 8%').trim();return{background:bg,foreground:'210 40% 98%',card:h+' 28% 10%','card-foreground':'210 40% 98%',popover:h+' 28% 10%','popover-foreground':'210 40% 98%',primary:h+' 90% 56%','primary-foreground':'222 45% 8%',secondary:h+' 24% 16%','secondary-foreground':'210 40% 98%',muted:h+' 22% 16%','muted-foreground':'215 20% 70%',accent:((h+24)%360)+' 85% 58%','accent-foreground':'222 45% 8%',border:h+' 22% 23%',input:h+' 22% 16%',ring:h+' 90% 56%'};}
+function amgvFindTheme(name,extra){let n=String(name||'').trim();if(!n||/rainbow/i.test(n))return TJ[0];let all=[...TJ,...(Array.isArray(extra)?extra:[])];let found=all.find(t=>t&&t.name&&t.name.toLowerCase()===n.toLowerCase());if(found){if(!found.colors)found={...found,colors:amgvHslColors(found.hue,found.bgDark)};return found;}return TJ[0];}
+function amgvApplyTheme(name,extra,saveLocal){document.documentElement.classList.remove('theme-rainbow');let th=amgvFindTheme(name,extra);DJ(th.colors||{});if(saveLocal){try{localStorage.setItem(EJ,th.name);}catch{}}return th;}
+window.__amgvApplyTheme=amgvApplyTheme;
+window.__amgvBuiltinThemes=TJ;
+function OJ(){try{let v=localStorage.getItem('amgv_theme')||'Haetae Typhoon';if(/rainbow/i.test(v)){localStorage.setItem('amgv_theme','Haetae Typhoon');return'Haetae Typhoon';}return v;}catch{return'Haetae Typhoon';}}
+function kJ(e){try{localStorage.setItem(EJ,/rainbow/i.test(String(e||''))?'Haetae Typhoon':e);}catch{}}
+function AJ(){document.documentElement.classList.remove('theme-rainbow');}
 function jJ(){
   let[e,t]=(0,_.useState)(OJ),
   {data:n}=rc({queryKey:['public-themes'],queryFn:()=>Y.entities.Theme.filter({is_public:true},{sort:'-created_date',limit:50})}),
@@ -3184,8 +3548,8 @@ function UpdatesPage(){
   let isPinned=id=>pinned.includes(id);
   let safeHref=u=>{let s=String(u||'').trim();if(!s)return'';if(/^https?:\/\//i.test(s))return s;if(s.startsWith('//'))return'https:'+s;return'https://'+s.replace(/^\/+/, '');};
   let ytUrl=safeHref(site.youtube_channel_url);
-  let ytName=site.youtube_channel_name||'Ocean';
-  let ytNote=site.youtube_credits||'Official AMGV YouTube Credits — Follow & subscribe for Adopt Me updates & values!';
+  let ytName=site.youtube_channel_name||'';
+  let ytNote=site.youtube_credits||'';
   let ytPfp=site.youtube_pfp&&String(site.youtube_pfp).trim();
   let ytBanner=site.youtube_banner&&String(site.youtube_banner).trim();
   let discUrl=safeHref(site.discord_url);
@@ -3298,7 +3662,7 @@ function UpdatesPage(){
   return(0,L.jsxs)(gt,{children:[
     (0,L.jsx)(mt,{path:'/calculator',element:(0,L.jsx)(l_,{})}),
     (0,L.jsx)(mt,{path:'/admin',element:(0,L.jsx)(wq,{})}),
-    (0,L.jsx)(mt,{path:'/login',element:(0,L.jsx)(uY,{})}),
+    (0,L.jsx)(mt,{path:'/login',element:(0,L.jsx)(wq,{})}),
     (0,L.jsx)(mt,{path:'/register',element:(0,L.jsx)(IY,{})}),
     (0,L.jsx)(mt,{path:'/forgot-password',element:(0,L.jsx)(LY,{})}),
     (0,L.jsx)(mt,{path:'/reset-password',element:(0,L.jsx)(RY,{})}),

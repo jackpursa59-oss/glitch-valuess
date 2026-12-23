@@ -1,5 +1,33 @@
 [
   {
+    "id": "aud_1798023722572_vdrj",
+    "action": "delete_theme",
+    "details": "Deleted custom theme \"Ocean Test\"",
+    "actor": "Admin",
+    "created_date": "2026-12-23T11:02:02.572Z"
+  },
+  {
+    "id": "aud_1798023722387_tskg",
+    "action": "create_theme",
+    "details": "Created custom theme \"Ocean Test\"",
+    "actor": "Admin",
+    "created_date": "2026-12-23T11:02:02.387Z"
+  },
+  {
+    "id": "aud_1798023504419_4bm4",
+    "action": "reset_password",
+    "details": "Reset admin panel password to default",
+    "actor": "Admin",
+    "created_date": "2026-12-23T10:58:24.419Z"
+  },
+  {
+    "id": "aud_1798023504302_ut5o",
+    "action": "change_password",
+    "details": "Updated admin panel password",
+    "actor": "Admin",
+    "created_date": "2026-12-23T10:58:24.302Z"
+  },
+  {
     "id": "aud_1797877859504_g2l4",
     "action": "create_theme",
     "details": "Created custom theme \"Rainbow Mega Neon\"",

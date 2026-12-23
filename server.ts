@@ -111,15 +111,15 @@ const DEFAULT_SETTINGS = {
   discord_pfp: '',
   discord_banner: '',
   discord_members: '',
-  youtube_channel_name: 'Ocean',
+  youtube_channel_name: '',
   youtube_channel_url: '',
-  youtube_credits: 'Official AMGV YouTube Credits — Follow & subscribe for Adopt Me updates & values!',
+  youtube_credits: '',
   youtube_pfp: '',
   youtube_banner: '',
   pinned_credits: ['discord'],
   staff_hiring_active: true,
   announcement: '',
-  announcement_enabled: true,
+  announcement_enabled: false,
   announcement_repeats: 8,
   announcement_speed: 20,
   announcement_style: 'marquee',
@@ -130,6 +130,8 @@ const DEFAULT_SETTINGS = {
   default_effect: 'typhoon',
   music_autoplay: true,
   chat_locked: false,
+  maintenance_mode: false,
+  maintenance_message: '',
   custom_css: '',
 };
 let settings = { ...DEFAULT_SETTINGS, ...loadJson<any>('settings.json', DEFAULT_SETTINGS) };
@@ -224,7 +226,39 @@ function isAdminPanelAuthenticated(req: Request): boolean {
   return true;
 }
 
+const ADMIN_AUTH_FILE = path.join(DATA_DIR, 'admin_auth.json');
+
+interface StoredAdminAuth {
+  salt: string;
+  hash: string;
+  updated_at: string;
+}
+
+function loadStoredAdminAuth(): StoredAdminAuth | null {
+  try {
+    if (!fs.existsSync(ADMIN_AUTH_FILE)) return null;
+    const raw = JSON.parse(fs.readFileSync(ADMIN_AUTH_FILE, 'utf8'));
+    if (raw && typeof raw.salt === 'string' && typeof raw.hash === 'string') {
+      return raw;
+    }
+  } catch {}
+  return null;
+}
+
+function hashAdminPassword(password: string, salt?: string): { salt: string; hash: string } {
+  const s = salt || crypto.randomBytes(16).toString('hex');
+  const h = crypto.scryptSync(password, s, 64).toString('hex');
+  return { salt: s, hash: h };
+}
+
 function verifyAdminPassword(candidate: string): boolean {
+  const stored = loadStoredAdminAuth();
+  if (stored) {
+    const derived = crypto.scryptSync(candidate, stored.salt, 64);
+    const expected = Buffer.from(stored.hash, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  }
   const expected = process.env.ADMIN_PASSWORD || 'oceanzyadm1n';
   const a = crypto.createHash('sha256').update(candidate, 'utf8').digest();
   const b = crypto.createHash('sha256').update(expected, 'utf8').digest();
@@ -266,6 +300,47 @@ app.post('/api/admin/logout', (req: Request, res: Response) => {
   if (token) adminPanelSessions.delete(token);
   res.setHeader('Set-Cookie', buildAdminCookieHeader(req, '', 0));
   res.json({ ok: true });
+});
+
+app.get('/api/admin/password-status', (req: Request, res: Response) => {
+  if (!isAdminPanelAuthenticated(req)) {
+    return res.status(401).json({ error: 'Admin login required.' });
+  }
+  const stored = loadStoredAdminAuth();
+  if (stored) {
+    return res.json({ custom: true, source: 'custom', updated_at: stored.updated_at });
+  }
+  return res.json({
+    custom: false,
+    source: process.env.ADMIN_PASSWORD ? 'env' : 'default',
+    updated_at: null,
+  });
+});
+
+app.post('/api/admin/change-password', (req: Request, res: Response) => {
+  if (!isAdminPanelAuthenticated(req)) {
+    return res.status(401).json({ error: 'Admin login required.' });
+  }
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword.trim() : '';
+  if (newPassword.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+  }
+  const { salt, hash } = hashAdminPassword(newPassword);
+  const rec: StoredAdminAuth = { salt, hash, updated_at: new Date().toISOString() };
+  fs.writeFileSync(ADMIN_AUTH_FILE, JSON.stringify(rec, null, 2), 'utf8');
+  logAudit('change_password', 'Updated admin panel password');
+  res.json({ ok: true, source: 'custom', updated_at: rec.updated_at });
+});
+
+app.post('/api/admin/reset-password', (req: Request, res: Response) => {
+  if (!isAdminPanelAuthenticated(req)) {
+    return res.status(401).json({ error: 'Admin login required.' });
+  }
+  try {
+    if (fs.existsSync(ADMIN_AUTH_FILE)) fs.unlinkSync(ADMIN_AUTH_FILE);
+  } catch {}
+  logAudit('reset_password', 'Reset admin panel password to default');
+  res.json({ ok: true, source: process.env.ADMIN_PASSWORD ? 'env' : 'default' });
 });
 
 app.use('/api/admin', (req: Request, res: Response, next) => {
@@ -584,8 +659,17 @@ function mergeProtectedSettings(current: Record<string, any>, incoming: Record<s
 }
 
 app.post('/api/settings', (req, res) => {
+  if (!isAdminPanelAuthenticated(req)) {
+    return res.status(401).json({ error: 'Admin login required.' });
+  }
   settings = mergeProtectedSettings(settings, req.body || {});
   saveJson('settings.json', settings);
+  try {
+    const pubDataDir = path.resolve('public/data');
+    if (fs.existsSync(pubDataDir)) {
+      fs.writeFileSync(path.join(pubDataDir, 'settings.json'), JSON.stringify(settings, null, 2), 'utf8');
+    }
+  } catch {}
   res.json(settings);
 });
 
@@ -595,6 +679,9 @@ app.get('/api/moderation/bans', (_req, res) => {
 });
 
 app.post('/api/moderation/ban', (req, res) => {
+  if (!isAdminPanelAuthenticated(req)) {
+    return res.status(401).json({ error: 'Admin login required.' });
+  }
   const { user_id, username, reason, duration_hours } = req.body || {};
   const hours = Number(duration_hours) || 24;
   const banned_until = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
@@ -614,6 +701,9 @@ app.post('/api/moderation/ban', (req, res) => {
 });
 
 app.delete('/api/moderation/ban/:id', (req, res) => {
+  if (!isAdminPanelAuthenticated(req)) {
+    return res.status(401).json({ error: 'Admin login required.' });
+  }
   bans = bans.filter(b => b.id !== req.params.id);
   saveJson('bans.json', bans);
   res.json({ success: true });
@@ -2495,27 +2585,66 @@ app.post('/api/admin/audit/clear', (_req, res) => {
   res.json({ ok: true, cleared: prevCount, items: auditLogs });
 });
 
+app.get('/api/themes', (_req, res) => {
+  res.json({ items: customThemes, default_theme: settings.default_theme || 'Haetae Typhoon' });
+});
+
 app.get('/api/admin/themes', (_req, res) => {
   res.json({ items: customThemes, default_theme: settings.default_theme || 'Haetae Typhoon' });
 });
 
+function buildThemeColorsFromHue(hue: number, bgDark: string) {
+  const h = Math.max(0, Math.min(360, Number(hue) || 195));
+  const bg = String(bgDark || '222 45% 8%').trim();
+  return {
+    background: bg,
+    foreground: '210 40% 98%',
+    card: `${h} 28% 10%`,
+    'card-foreground': '210 40% 98%',
+    popover: `${h} 28% 10%`,
+    'popover-foreground': '210 40% 98%',
+    primary: `${h} 90% 56%`,
+    'primary-foreground': '222 45% 8%',
+    secondary: `${h} 24% 16%`,
+    'secondary-foreground': '210 40% 98%',
+    muted: `${h} 22% 16%`,
+    'muted-foreground': '215 20% 70%',
+    accent: `${(h + 24) % 360} 85% 58%`,
+    'accent-foreground': '222 45% 8%',
+    border: `${h} 22% 23%`,
+    input: `${h} 22% 16%`,
+    ring: `${h} 90% 56%`,
+  };
+}
+
+function syncPublicThemes() {
+  try {
+    const pubDataDir = path.resolve('public/data');
+    if (fs.existsSync(pubDataDir)) {
+      fs.writeFileSync(path.join(pubDataDir, 'themes.json'), JSON.stringify(customThemes, null, 2), 'utf8');
+    }
+  } catch {}
+}
+
 app.post('/api/admin/themes', (req, res) => {
-  const { name, hue, bgDark, rainbow } = req.body || {};
+  const { name, hue, bgDark } = req.body || {};
   const cleanName = String(name || '').trim().slice(0, 48);
   if (!cleanName) return res.status(400).json({ error: 'Theme name is required' });
-  const isRainbow = Boolean(rainbow);
   const hNum = Math.max(0, Math.min(360, Number(hue) || 190));
+  const bg = String(bgDark || '222 45% 8%').trim();
   const theme = {
     id: `thm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     name: cleanName,
     hue: String(hNum),
-    bgDark: String(bgDark || '222 45% 8%').trim(),
-    rainbow: isRainbow,
-    accent: isRainbow ? 'linear-gradient(90deg,#ff4d4d,#facc15,#4ade80,#38bdf8,#a855f7)' : `hsl(${hNum} 90% 56%)`,
+    bgDark: bg,
+    rainbow: false,
+    accent: `hsl(${hNum} 90% 56%)`,
+    colors: buildThemeColorsFromHue(hNum, bg),
     created_date: new Date().toISOString(),
   };
   customThemes.unshift(theme);
   saveJson('themes.json', customThemes);
+  syncPublicThemes();
   logAudit('create_theme', `Created custom theme "${cleanName}"`);
   res.status(201).json({ ok: true, theme, items: customThemes });
 });
@@ -2525,6 +2654,7 @@ app.delete('/api/admin/themes/:id', (req, res) => {
   if (idx === -1) return res.status(404).json({ error: 'Theme not found' });
   const [removed] = customThemes.splice(idx, 1);
   saveJson('themes.json', customThemes);
+  syncPublicThemes();
   logAudit('delete_theme', `Deleted custom theme "${removed.name}"`);
   res.json({ ok: true, removed, items: customThemes });
 });
